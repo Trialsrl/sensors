@@ -126,8 +126,8 @@
   <div class="label">Parametri</div>
 
   <div class="field">
-    <div class="row"><label for="ppr">PPR · pulse per rotation</label><span class="hint">0 – 100</span></div>
-    <div class="inwrap"><input id="ppr" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"><span class="unit">pulse</span></div>
+    <div class="row"><label for="ppr">PPR · pulse per rotation</label><span class="hint">0 – 10000</span></div>
+    <div class="inwrap"><input id="ppr" type="number" min="0" max="10000" step="1" value="0" inputmode="numeric"><span class="unit">pulse</span></div>
     <div class="raw" id="ppr-raw"></div>
   </div>
 
@@ -190,15 +190,15 @@
 <span class="k">int</span> read_config(<span class="k">const uint8_t</span> *buf, <span class="k">uint16_t</span> *ppr,
                 <span class="k">uint16_t</span> *limA, <span class="k">uint16_t</span> *limB) {
   <span class="k">uint16_t</span> i = (buf[<span class="n">2</span>] == <span class="n">0x00</span>) ? <span class="n">8</span> : <span class="n">4</span>;  <span class="c">// lunghezza CC: 8B (64KC) o 4B (04KC)</span>
-  <span class="k">while</span> (i &lt; <span class="n">32</span> &amp;&amp; buf[i] == <span class="n">0x00</span>) i++;     <span class="c">// salta eventuali NULL-TLV</span>
+  <span class="k">while</span> (i < <span class="n">32</span> && buf[i] == <span class="n">0x00</span>) i++;     <span class="c">// salta eventuali NULL-TLV</span>
   <span class="k">if</span> (buf[i] != <span class="n">0x03</span>) <span class="k">return</span> -<span class="n">1</span>;          <span class="c">// nessun messaggio NDEF</span>
   i++;                                       <span class="c">// punta al campo lunghezza</span>
   i += (buf[i] == <span class="n">0xFF</span>) ? <span class="n">3</span> : <span class="n">1</span>;          <span class="c">// L su 1 byte, o 3 byte se 0xFF</span>
   <span class="k">uint8_t</span> flags = buf[i], typeLen = buf[i+<span class="n">1</span>];
-  <span class="k">uint16_t</span> p = i + ((flags &amp; <span class="n">0x10</span>) ? <span class="n">3</span> : <span class="n">6</span>) + typeLen; <span class="c">// SR → payload len su 1 byte</span>
-  *ppr  = (buf[p+<span class="n">0</span>] &lt;&lt; <span class="n">8</span>) | buf[p+<span class="n">1</span>];   <span class="c">// big-endian</span>
-  *limA = (buf[p+<span class="n">2</span>] &lt;&lt; <span class="n">8</span>) | buf[p+<span class="n">3</span>];
-  *limB = (buf[p+<span class="n">4</span>] &lt;&lt; <span class="n">8</span>) | buf[p+<span class="n">5</span>];
+  <span class="k">uint16_t</span> p = i + ((flags & <span class="n">0x10</span>) ? <span class="n">3</span> : <span class="n">6</span>) + typeLen; <span class="c">// SR → payload len su 1 byte</span>
+  *ppr  = (buf[p+<span class="n">0</span>] << <span class="n">8</span>) | buf[p+<span class="n">1</span>];   <span class="c">// big-endian</span>
+  *limA = (buf[p+<span class="n">2</span>] << <span class="n">8</span>) | buf[p+<span class="n">3</span>];
+  *limB = (buf[p+<span class="n">4</span>] << <span class="n">8</span>) | buf[p+<span class="n">5</span>];
   <span class="k">return</span> <span class="n">0</span>;
 }</pre>
   </div>
@@ -223,7 +223,7 @@
     erase: document.getElementById('btn-erase')
   };
 
-  function pprVal(){ var v = parseFloat(els.ppr.value); if(isNaN(v)) return NaN; v = Math.round(v); return (v<0||v>100) ? NaN : v; }
+  function pprVal(){ var v = parseFloat(els.ppr.value); if(isNaN(v)) return NaN; v = Math.round(v); return (v<0||v>10000) ? NaN : v; }
   function degToRaw(input){ var v = parseFloat(input.value); if(isNaN(v)) return NaN; if(v<0||v>360) return NaN; return Math.round(v*100); }
   function hx(b){ return b.toString(16).toUpperCase().padStart(2,'0'); }
 
@@ -357,3 +357,4 @@
 </script>
 </body>
 </html>
+```[cite: 1]
