@@ -62,7 +62,7 @@
   .seg button.on{background:var(--amber); color:#1a1205; font-weight:700}
 
   /* memory map */
-  .map{display:grid; grid-template-columns:repeat(6,1fr); gap:6px}
+  .map{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
   .byte{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:8px 4px; text-align:center}
   .byte .off{font-family:var(--mono); font-size:10px; color:var(--faint)}
   .byte .hex{font-family:var(--mono); font-size:16px; font-weight:700; margin:3px 0; letter-spacing:.02em}
@@ -70,6 +70,7 @@
   .byte.ppr{border-color:#1d7d5f} .byte.ppr .hex{color:#5dd6ad} .byte.ppr .tag{color:#5dd6ad}
   .byte.la{border-color:#8a6412} .byte.la .hex{color:var(--amber)} .byte.la .tag{color:var(--amber)}
   .byte.lb{border-color:#9a3b3b} .byte.lb .hex{color:#f59191} .byte.lb .tag{color:#f59191}
+  .byte.zc{border-color:#2b5b8a} .byte.zc .hex{color:var(--blue)} .byte.zc .tag{color:var(--blue)}
   .mapnote{margin-top:12px; font-size:11.5px; color:var(--muted); font-family:var(--mono); line-height:1.6}
   .mapnote b{color:var(--ink); font-weight:500}
 
@@ -80,6 +81,16 @@
   .write{background:var(--amber); color:#1a1205}
   .read{background:var(--panel-2); color:var(--ink); border:1px solid var(--line)}
   .act svg{width:18px; height:18px}
+
+  /* zero */
+  .zero-actions{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px}
+  .zset{background:var(--blue); color:#06121f}
+  .zreset{background:var(--panel-2); color:var(--ink); border:1px solid var(--line) !important}
+  button.act.armed{background:var(--red); color:#1b0509; border-color:var(--red) !important}
+  .zinfo{margin-top:12px; font-size:12px; line-height:1.55; color:var(--muted)}
+  .zinfo b{color:var(--ink); font-weight:500}
+  .zinfo ul{margin:6px 0 0; padding-left:18px}
+  .zinfo li{margin-bottom:3px}
 
   .status{min-height:20px; font-size:13px; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
     background:var(--panel); color:var(--muted); font-family:var(--mono); line-height:1.5; white-space:pre-wrap}
@@ -105,9 +116,6 @@
   .fw th,.fw td{text-align:left; padding:7px 8px; border-bottom:1px solid var(--line)}
   .fw th{color:var(--faint); font-weight:500; text-transform:uppercase; letter-spacing:.08em; font-size:10.5px}
   .fw td b{color:var(--amber); font-weight:500}
-  pre{background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; overflow-x:auto;
-    font-family:var(--mono); font-size:11.5px; color:#cdd6e2; line-height:1.55; margin:0}
-  pre .c{color:var(--faint)} pre .k{color:var(--blue)} pre .n{color:var(--amber)}
   .foot{text-align:center; font-size:11px; color:var(--faint); font-family:var(--mono); margin-top:22px}
 </style>
 </head>
@@ -117,7 +125,7 @@
   <div class="brand">
     <div class="kicker">ST25DV · 04 / 16 / 64KC</div>
     <h1>Config NFC</h1>
-    <p>Scrivi e rileggi PPR e limiti angolari sul tag</p>
+    <p>Taratura, limiti angolari e zero sul tag</p>
   </div>
   <span id="nfc" class="chip"><span class="dot"></span>Verifico NFC…</span>
 </header>
@@ -126,8 +134,8 @@
   <div class="label">Parametri</div>
 
   <div class="field">
-    <div class="row"><label for="ppr">PPR · pulse per rotation</label><span class="hint">0 – 10000</span></div>
-    <div class="inwrap"><input id="ppr" type="number" min="0" max="10000" step="1" value="0" inputmode="numeric"><span class="unit">pulse</span></div>
+    <div class="row"><label for="ppr">Taratura · TUNING_MV</label><span class="hint">0 oppure 4000 – 6500</span></div>
+    <div class="inwrap"><input id="ppr" type="number" min="0" max="6500" step="1" value="0" inputmode="numeric"><span class="unit">mV</span></div>
     <div class="raw" id="ppr-raw"></div>
   </div>
 
@@ -150,11 +158,11 @@
     <button data-le="0" class="on">Big-endian · MSB</button>
     <button data-le="1">Little-endian · LSB</button>
   </div>
-  <div class="raw" style="margin-top:10px">Deve combaciare con come il tuo MCU ricompone i 16 bit.</div>
+  <div class="raw" style="margin-top:10px">Il firmware attuale usa big-endian.</div>
 </div>
 
 <div class="card">
-  <div class="label">Payload — 6 byte che finiscono nel tag</div>
+  <div class="label">Payload — 8 byte che finiscono nel tag</div>
   <div class="map" id="map"></div>
   <div class="mapnote" id="mapnote"></div>
 </div>
@@ -170,37 +178,47 @@
   </button>
 </div>
 
+<div class="card">
+  <div class="label">Zero angolare</div>
+  <div class="zero-actions">
+    <button class="act zset" id="btn-zset">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v8"/></svg>
+      <span>Set zero</span>
+    </button>
+    <button class="act zreset" id="btn-zreset">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg>
+      <span>Reset zero</span>
+    </button>
+  </div>
+  <div class="zinfo">
+    <b>Set zero</b>: la posizione attuale dell'albero diventa 0°. <b>Reset zero</b>: torna allo zero del sensore.
+    Ogni comando va confermato con un secondo tocco.
+    <ul>
+      <li>La scheda deve essere <b>alimentata</b> e l'albero <b>fermo</b>.</li>
+      <li>I <b>limiti A e B</b> dei campi sopra vengono inviati col comando e valgono nel <b>nuovo</b> riferimento.</li>
+      <li>Dopo “Comando inviato” <b>allontana il telefono</b>: la scheda esegue lo zero entro circa 3 s.</li>
+    </ul>
+  </div>
+</div>
+
 <div class="status" id="status">Pronto. Inserisci i valori, tocca “Scrivi su tag”, appoggia il telefono sul chip e tienilo fermo finché non compare “Scritto”.</div>
-<button class="erase-link" id="btn-erase">Azzera tag · scrive 0 / 0° / 0°</button>
+<button class="erase-link" id="btn-erase">Cancella configurazione · scrive 0 mV / 0° / 0°</button>
 <div class="initnote">Un tag <b>nuovo o vuoto</b> va inizializzato <b>una volta</b> con l'app ST25 (Initialize NDEF). Web NFC non sa creare la struttura NDEF da zero sui tag ISO 15693: dopo l'init, scrittura e lettura da qui funzionano.</div>
 
 <details>
-  <summary>Per il firmware — dove leggere via I2C <span class="ic">{ }</span></summary>
+  <summary>Per il firmware — layout dei dati <span class="ic">{ }</span></summary>
   <div class="fw">
-    <p>La memoria utente è leggibile in I2C a partire da <b style="color:var(--amber)">0x0000</b>. I primi byte sono il Capability Container: <b style="color:var(--ink)">4 byte sul 04KC</b>, <b style="color:var(--ink)">8 byte su 16KC e 64KC</b>. Questi 4 byte di differenza spostano tutto ciò che segue, quindi l'indirizzo assoluto del payload cambia solo tra il 04KC e gli altri due. Il record scritto da questa app è un record NDEF di tipo <code>unknown</code> (TNF 0x05, senza campo type): cortissimo, così la scrittura è quasi istantanea e difficile da interrompere.</p>
+    <p>La memoria utente è leggibile in I2C a partire da <b style="color:var(--amber)">0x0000</b>. Il Capability Container occupa <b style="color:var(--ink)">4 byte sul 04KC</b> e <b style="color:var(--ink)">8 byte su 16KC e 64KC</b>, quindi l'indirizzo del payload cambia tra il 04KC e gli altri due. Il record è di tipo <code>unknown</code> (TNF 0x05, senza campo type). Il firmware trova il payload facendo il parsing dei TLV, non con indirizzi fissi.</p>
     <table>
-      <tr><th>Campo</th><th>Payload</th><th>04KC (CC 4B)</th><th>16 / 64KC (CC 8B)</th></tr>
-      <tr><td>PPR</td><td>byte 0–1</td><td><b>0x09 (9)</b></td><td><b>0x0D (13)</b></td></tr>
-      <tr><td>Limit A</td><td>byte 2–3</td><td><b>0x0B (11)</b></td><td><b>0x0F (15)</b></td></tr>
-      <tr><td>Limit B</td><td>byte 4–5</td><td><b>0x0D (13)</b></td><td><b>0x11 (17)</b></td></tr>
+      <tr><th>Campo</th><th>Payload</th><th>04KC</th><th>16 / 64KC</th></tr>
+      <tr><td>TUNING_MV</td><td>byte 0–1</td><td><b>0x09</b></td><td><b>0x0D</b></td></tr>
+      <tr><td>Limit A</td><td>byte 2–3</td><td><b>0x0B</b></td><td><b>0x0F</b></td></tr>
+      <tr><td>Limit B</td><td>byte 4–5</td><td><b>0x0D</b></td><td><b>0x11</b></td></tr>
+      <tr><td>ZERO_CMD</td><td>byte 6</td><td><b>0x0F</b></td><td><b>0x13</b></td></tr>
+      <tr><td>ZERO_SEQ</td><td>byte 7</td><td><b>0x10</b></td><td><b>0x14</b></td></tr>
     </table>
-    <p>Il modo robusto, valido per <b style="color:var(--ink)">entrambi</b> i chip, è non fissare l'indirizzo ma fare il parsing del TLV: il parser sotto rileva da solo la lunghezza del CC dal byte 2 (<code>0x00</code> → CC di 8 byte). <b style="color:var(--ink)">Conferma una volta</b> con un dump I2C: dopo il CC deve esserci <code>0x03</code>.</p>
-<pre><span class="c">// Legge i 6 byte di payload dal tag — funziona su 04KC, 16KC e 64KC.</span>
-<span class="c">// buf = memoria utente letta da I2C a partire da 0x0000.</span>
-<span class="k">int</span> read_config(<span class="k">const uint8_t</span> *buf, <span class="k">uint16_t</span> *ppr,
-                <span class="k">uint16_t</span> *limA, <span class="k">uint16_t</span> *limB) {
-  <span class="k">uint16_t</span> i = (buf[<span class="n">2</span>] == <span class="n">0x00</span>) ? <span class="n">8</span> : <span class="n">4</span>;  <span class="c">// lunghezza CC: 8B (64KC) o 4B (04KC)</span>
-  <span class="k">while</span> (i < <span class="n">32</span> && buf[i] == <span class="n">0x00</span>) i++;     <span class="c">// salta eventuali NULL-TLV</span>
-  <span class="k">if</span> (buf[i] != <span class="n">0x03</span>) <span class="k">return</span> -<span class="n">1</span>;          <span class="c">// nessun messaggio NDEF</span>
-  i++;                                       <span class="c">// punta al campo lunghezza</span>
-  i += (buf[i] == <span class="n">0xFF</span>) ? <span class="n">3</span> : <span class="n">1</span>;          <span class="c">// L su 1 byte, o 3 byte se 0xFF</span>
-  <span class="k">uint8_t</span> flags = buf[i], typeLen = buf[i+<span class="n">1</span>];
-  <span class="k">uint16_t</span> p = i + ((flags & <span class="n">0x10</span>) ? <span class="n">3</span> : <span class="n">6</span>) + typeLen; <span class="c">// SR → payload len su 1 byte</span>
-  *ppr  = (buf[p+<span class="n">0</span>] << <span class="n">8</span>) | buf[p+<span class="n">1</span>];   <span class="c">// big-endian</span>
-  *limA = (buf[p+<span class="n">2</span>] << <span class="n">8</span>) | buf[p+<span class="n">3</span>];
-  *limB = (buf[p+<span class="n">4</span>] << <span class="n">8</span>) | buf[p+<span class="n">5</span>];
-  <span class="k">return</span> <span class="n">0</span>;
-}</pre>
+    <p><b style="color:var(--ink)">ZERO_CMD</b>: 0x00 nessuno · 0x5A set zero · 0xA5 reset zero. Il comando viene eseguito una sola volta, quando <b style="color:var(--ink)">ZERO_SEQ</b> cambia. Le scritture normali mettono CMD = 0 e SEQ = 0.</p>
+    <p>L'offset viene salvato dall'MCU in due copie a <b style="color:var(--amber)">0x01F8</b> e <b style="color:var(--amber)">0x01FC</b>, fuori dal messaggio NDEF e non visibili da qui.</p>
   </div>
 </details>
 
@@ -209,6 +227,8 @@
 <script>
 (function(){
   "use strict";
+  var ZCMD_NONE = 0x00, ZCMD_SET = 0x5A, ZCMD_RESET = 0xA5;
+
   var le = false; // big-endian default
   var els = {
     ppr: document.getElementById('ppr'),
@@ -220,12 +240,26 @@
     nfc: document.getElementById('nfc'),
     write: document.getElementById('btn-write'),
     read: document.getElementById('btn-read'),
-    erase: document.getElementById('btn-erase')
+    erase: document.getElementById('btn-erase'),
+    zset: document.getElementById('btn-zset'),
+    zreset: document.getElementById('btn-zreset')
   };
 
-  function pprVal(){ var v = parseFloat(els.ppr.value); if(isNaN(v)) return NaN; v = Math.round(v); return (v<0||v>10000) ? NaN : v; }
+  /* Ultima ZERO_SEQ nota (da lettura o scrittura): il prossimo comando usa un
+     valore diverso, altrimenti il firmware lo ignorerebbe. */
+  var lastSeq = null;
+  try { var s = localStorage.getItem('zseq'); if (s !== null && !isNaN(parseInt(s,10))) lastSeq = parseInt(s,10) & 0xFF; } catch(e){}
+  function rememberSeq(v){ lastSeq = v & 0xFF; try { localStorage.setItem('zseq', String(lastSeq)); } catch(e){} }
+  function nextSeq(){
+    if (lastSeq !== null) return (lastSeq % 255) + 1;          // 1..255, sempre diverso dal precedente
+    var v; do { v = 1 + Math.floor(Math.random()*255); } while (v === lastSeq);
+    return v;
+  }
+
+  function mvVal(){ var v = parseFloat(els.ppr.value); if(isNaN(v)) return NaN; v = Math.round(v); return (v===0 || (v>=4000 && v<=6500)) ? v : NaN; }
   function degToRaw(input){ var v = parseFloat(input.value); if(isNaN(v)) return NaN; if(v<0||v>360) return NaN; return Math.round(v*100); }
   function hx(b){ return b.toString(16).toUpperCase().padStart(2,'0'); }
+  function cmdName(c){ return c===ZCMD_SET ? 'SET ZERO' : c===ZCMD_RESET ? 'RESET ZERO' : c===ZCMD_NONE ? 'nessuno' : '0x'+hx(c); }
 
   function bytesFor(value){
     var b = new Uint8Array(2);
@@ -233,37 +267,48 @@
     return b;
   }
 
-  function buildPayload(){
-    var ppr = pprVal(), la = degToRaw(els.la), lb = degToRaw(els.lb);
-    var ok = !isNaN(ppr) && !isNaN(la) && !isNaN(lb);
-    els.ppr.classList.toggle('bad', isNaN(ppr));
-    els.la.classList.toggle('bad', isNaN(la));
-    els.lb.classList.toggle('bad', isNaN(lb));
-    var buf = new Uint8Array(6);
-    if(ok){ buf.set(bytesFor(ppr),0); buf.set(bytesFor(la),2); buf.set(bytesFor(lb),4); }
-    return { ok:ok, buf:buf, ppr:ppr, la:la, lb:lb };
+  function buildPayload(cmd, seq){
+    var mv = mvVal(), la = degToRaw(els.la), lb = degToRaw(els.lb);
+    var limOk = !isNaN(la) && !isNaN(lb) && ((la===0 && lb===0) || la < lb);
+    var ok = !isNaN(mv) && limOk;
+    els.ppr.classList.toggle('bad', isNaN(mv));
+    els.la.classList.toggle('bad', isNaN(la) || (!limOk && !isNaN(lb)));
+    els.lb.classList.toggle('bad', isNaN(lb) || (!limOk && !isNaN(la)));
+    var buf = new Uint8Array(8);
+    if(ok){
+      buf.set(bytesFor(mv),0); buf.set(bytesFor(la),2); buf.set(bytesFor(lb),4);
+      buf[6] = cmd || 0; buf[7] = seq || 0;
+    }
+    return { ok:ok, limOk:limOk, buf:buf, mv:mv, la:la, lb:lb };
   }
 
   function render(){
-    var p = buildPayload();
-    document.getElementById('ppr-raw').innerHTML = isNaN(p.ppr) ? '—' : 'raw <b>'+p.ppr+'</b> · 0x'+hx(p.buf[0])+hx(p.buf[1]);
+    var p = buildPayload(ZCMD_NONE, 0);
+    document.getElementById('ppr-raw').innerHTML = isNaN(p.mv) ? 'valore scartato dal firmware: usa 0 o 4000–6500' : (p.mv===0 ? 'correzione disattivata' : 'fattore '+(5000/p.mv).toFixed(4))+' · 0x'+hx(p.buf[0])+hx(p.buf[1]);
     document.getElementById('la-raw').innerHTML  = isNaN(p.la)  ? '—' : 'raw <b>'+p.la+'</b> · '+(p.la/100).toFixed(2)+'° · 0x'+hx(p.buf[2])+hx(p.buf[3]);
-    document.getElementById('lb-raw').innerHTML  = isNaN(p.lb)  ? '—' : 'raw <b>'+p.lb+'</b> · '+(p.lb/100).toFixed(2)+'° · 0x'+hx(p.buf[4])+hx(p.buf[5]);
+    document.getElementById('lb-raw').innerHTML  = isNaN(p.lb)  ? '—' : (!p.limOk ? 'A deve essere minore di B (oppure A = B = 0)' : 'raw <b>'+p.lb+'</b> · '+(p.lb/100).toFixed(2)+'° · 0x'+hx(p.buf[4])+hx(p.buf[5]));
 
-    var cls = ['ppr','ppr','la','la','lb','lb'];
-    var tag = ['PPR','PPR','LIM A','LIM A','LIM B','LIM B'];
+    var cls = ['ppr','ppr','la','la','lb','lb','zc','zc'];
+    var tag = ['MV','MV','LIM A','LIM A','LIM B','LIM B','Z CMD','Z SEQ'];
     var html='';
-    for(var i=0;i<6;i++){
+    for(var i=0;i<8;i++){
       html += '<div class="byte '+cls[i]+'"><div class="off">'+i+'</div><div class="hex">'+(p.ok?hx(p.buf[i]):'··')+'</div><div class="tag">'+tag[i]+'</div></div>';
     }
     els.map.innerHTML = html;
-    els.mapnote.innerHTML = 'Ordine: <b>'+(le?'little-endian':'big-endian')+'</b>. Nel tag questi 6 byte finiscono in coda al record NDEF — PPR all\'indirizzo I2C <b>0x09</b> sul 04KC, <b>0x0D</b> su 16/64KC. Vedi “Per il firmware”.';
-    els.write.disabled = !p.ok || !nfcSupported;
+    var limitiOff = (p.la===0 && p.lb===0) ? ' A = B = 0: <b>limiti disabilitati</b>, freno mai attivo.' : '';
+    els.mapnote.innerHTML = 'Ordine: <b>'+(le?'little-endian':'big-endian')+'</b>. “Scrivi su tag” invia CMD 00 / SEQ 00; i tasti di zero inviano il comando con una nuova SEQ.'+limitiOff;
+    var can = p.ok && nfcSupported;
+    els.write.disabled = !can; els.zset.disabled = !can; els.zreset.disabled = !can;
   }
 
   function setStatus(msg, kind){
     els.status.textContent = msg;
     els.status.className = 'status' + (kind ? ' '+kind : '');
+  }
+
+  async function writePayload(buf){
+    var w = new NDEFReader();
+    await w.write({ records:[{ recordType:'unknown', data: buf.buffer }] });
   }
 
   // endian toggle
@@ -281,27 +326,67 @@
     els.nfc.className='chip ok'; els.nfc.innerHTML='<span class="dot"></span>NFC disponibile';
   } else {
     els.nfc.className='chip no'; els.nfc.innerHTML='<span class="dot"></span>NFC non disponibile';
-    els.write.disabled=true; els.read.disabled=true; els.erase.disabled=true;
+    els.read.disabled=true; els.erase.disabled=true;
     setStatus('Web NFC non è supportato qui. Apri questa pagina su Chrome per Android (non funziona su iPhone né su desktop).','err');
   }
 
-  // WRITE
+  // WRITE (parametri, nessun comando)
   els.write.addEventListener('click', async function(){
-    var p = buildPayload();
+    disarm();
+    var p = buildPayload(ZCMD_NONE, 0);
     if(!p.ok){ setStatus('Controlla i valori: qualcuno è fuori intervallo o vuoto.','err'); return; }
     setStatus('Appoggia il telefono sul tag e tienilo fermo finché non compare “Scritto”…','busy');
     try{
-      var writer = new NDEFReader();
-      await writer.write({ records:[{ recordType:'unknown', data: p.buf.buffer }] });
-      setStatus('Scritto.\nPPR '+p.ppr+'  ·  A '+(p.la/100).toFixed(2)+'°  ·  B '+(p.lb/100).toFixed(2)+'°\nByte: '+
-        hx(p.buf[0])+' '+hx(p.buf[1])+' '+hx(p.buf[2])+' '+hx(p.buf[3])+' '+hx(p.buf[4])+' '+hx(p.buf[5]),'ok');
+      await writePayload(p.buf);
+      rememberSeq(0);
+      setStatus('Scritto.\nTaratura '+p.mv+' mV  ·  A '+(p.la/100).toFixed(2)+'°  ·  B '+(p.lb/100).toFixed(2)+'°\nByte: '+
+        Array.prototype.map.call(p.buf, hx).join(' '),'ok');
     }catch(err){
-      setStatus(friendly(err),'err');
+      setStatus(friendly(err, false),'err');
     }
   });
 
+  // ZERO: due tocchi (arma, poi conferma)
+  var armed = null, armTimer = null;
+  var zLabels = { zset:'Set zero', zreset:'Reset zero' };
+  function disarm(){
+    if(armTimer){ clearTimeout(armTimer); armTimer = null; }
+    ['zset','zreset'].forEach(function(k){ els[k].classList.remove('armed'); els[k].querySelector('span').textContent = zLabels[k]; });
+    armed = null;
+  }
+  function onZero(key, cmd){
+    return async function(){
+      if(armed !== key){
+        disarm();
+        armed = key;
+        els[key].classList.add('armed');
+        els[key].querySelector('span').textContent = 'Tocca per confermare';
+        armTimer = setTimeout(disarm, 4000);
+        return;
+      }
+      disarm();
+      var seq = nextSeq();
+      var p = buildPayload(cmd, seq);
+      if(!p.ok){ setStatus('Controlla i valori: il comando di zero invia anche taratura e limiti dei campi.','err'); return; }
+      setStatus('Appoggia il telefono sul tag (scheda alimentata) e tienilo fermo…','busy');
+      try{
+        await writePayload(p.buf);
+        rememberSeq(seq);
+        setStatus('Comando inviato: '+cmdName(cmd)+' · SEQ '+seq+'.\n'+
+          'Allontana il telefono e lascia l\'albero fermo: la scheda esegue lo zero entro circa 3 s.\n'+
+          'Limiti applicati insieme allo zero: A '+(p.la/100).toFixed(2)+'°  ·  B '+(p.lb/100).toFixed(2)+'°\n'+
+          'Se l\'albero si muove o il sensore è in errore, il comando viene scartato: rinvialo.','ok');
+      }catch(err){
+        setStatus(friendly(err, true),'err');
+      }
+    };
+  }
+  els.zset.addEventListener('click', onZero('zset', ZCMD_SET));
+  els.zreset.addEventListener('click', onZero('zreset', ZCMD_RESET));
+
   // READ
   els.read.addEventListener('click', async function(){
+    disarm();
     setStatus('Appoggia il telefono sul tag e tienilo fermo per leggere…','busy');
     try{
       var reader = new NDEFReader();
@@ -310,31 +395,39 @@
       reader.onreadingerror = function(){ if(!done) setStatus('Tag rilevato ma illeggibile. Riprova.','err'); };
       reader.onreading = function(ev){
         var rec = pickRecord(ev.message.records);
-        if(!rec){ setStatus('Nessun payload da 6 byte trovato sul tag.','err'); return; }
+        if(!rec){ setStatus('Nessun payload da 6 o 8 byte trovato sul tag.','err'); return; }
         var dv = rec.data; // DataView
-        var ppr = dv.getUint16(0, le), la = dv.getUint16(2, le), lb = dv.getUint16(4, le);
-        els.ppr.value = ppr; els.la.value = (la/100).toFixed(2); els.lb.value = (lb/100).toFixed(2);
+        var mv = dv.getUint16(0, le), la = dv.getUint16(2, le), lb = dv.getUint16(4, le);
+        var zinfo = '';
+        if(dv.byteLength >= 8){
+          var c = dv.getUint8(6), q = dv.getUint8(7);
+          rememberSeq(q);
+          zinfo = '\nUltimo comando zero: '+cmdName(c)+' · SEQ '+q;
+        } else {
+          zinfo = '\nPayload a 6 byte (formato precedente, nessun comando zero).';
+        }
+        els.ppr.value = mv; els.la.value = (la/100).toFixed(2); els.lb.value = (lb/100).toFixed(2);
         render();
         done = true; ctrl.abort();
-        setStatus('Letto.\nPPR '+ppr+'  ·  A '+(la/100).toFixed(2)+'°  ·  B '+(lb/100).toFixed(2)+'°','ok');
+        setStatus('Letto.\nTaratura '+mv+' mV  ·  A '+(la/100).toFixed(2)+'°  ·  B '+(lb/100).toFixed(2)+'°'+zinfo,'ok');
       };
       await reader.scan({ signal: ctrl.signal });
     }catch(err){
-      setStatus(friendly(err),'err');
+      setStatus(friendly(err, false),'err');
     }
   });
 
-  // ERASE / reset -> scrive uno stato 0/0/0 valido (parsabile dal firmware)
+  // CANCELLA -> stato 0/0/0 valido (limiti disabilitati, nessun comando)
   els.erase.addEventListener('click', async function(){
-    setStatus('Appoggia il telefono sul tag e tienilo fermo per azzerare…','busy');
+    disarm();
+    setStatus('Appoggia il telefono sul tag e tienilo fermo per cancellare…','busy');
     try{
-      var w = new NDEFReader();
-      var zero = new Uint8Array(6); // PPR=0, A=0, B=0
-      await w.write({ records:[{ recordType:'unknown', data: zero.buffer }] });
+      await writePayload(new Uint8Array(8));
+      rememberSeq(0);
       els.ppr.value=0; els.la.value='0.00'; els.lb.value='0.00'; render();
-      setStatus('Tag azzerato: PPR 0 · A 0,00° · B 0,00°.','ok');
+      setStatus('Configurazione cancellata: 0 mV · A 0,00° · B 0,00° (limiti disabilitati).\nLo zero salvato nella scheda non cambia: usa “Reset zero”.','ok');
     }catch(err){
-      setStatus(friendly(err) + '\n\nSe il tag è nuovo o vuoto: va inizializzato una volta con l\'app ST25 (Web NFC non crea la struttura NDEF da zero sui tag ISO 15693).','err');
+      setStatus(friendly(err, false) + '\n\nSe il tag è nuovo o vuoto: va inizializzato una volta con l\'app ST25 (Web NFC non crea la struttura NDEF da zero sui tag ISO 15693).','err');
     }
   });
 
@@ -343,12 +436,14 @@
     return null;
   }
 
-  function friendly(err){
+  function friendly(err, zero){
     var n = err && err.name ? err.name : '';
     if(n==='NotAllowedError') return 'Permesso NFC negato o NFC spento. Attiva l\'NFC nelle impostazioni e consenti alla pagina di usarlo.';
     if(n==='NotSupportedError') return 'Connessione al tag non riuscita. Se il tag è nuovo o vuoto, inizializzalo una volta con l\'app ST25: Web NFC non formatta da zero i tag ISO 15693. (Altrimenti: serve Chrome per Android.)';
     if(n==='AbortError') return 'Operazione annullata.';
-    if(n==='NetworkError') return 'Scrittura interrotta: perso il contatto col tag. Tieni il telefono fermo e appoggiato. Se la scheda è alimentata, spegnila durante la scrittura: l\'accesso I2C dell\'MCU può bloccare la scrittura via NFC.';
+    if(n==='NetworkError') return zero
+      ? 'Scrittura interrotta: perso il contatto col tag. Tieni il telefono fermo e riprova: per lo zero la scheda deve restare alimentata.'
+      : 'Scrittura interrotta: perso il contatto col tag. Tieni il telefono fermo e appoggiato. Se capita spesso, prova a scrivere a scheda spenta: l\'accesso I2C dell\'MCU può interrompere la scrittura via NFC.';
     return 'Errore: ' + (err && err.message ? err.message : n || 'sconosciuto');
   }
 
@@ -357,4 +452,3 @@
 </script>
 </body>
 </html>
-```[cite: 1]
