@@ -134,8 +134,8 @@
   <div class="label">Parametri</div>
 
   <div class="field">
-    <div class="row"><label for="ppr">Taratura · TUNING_MV</label><span class="hint">0 oppure 4000 – 6500</span></div>
-    <div class="inwrap"><input id="ppr" type="number" min="0" max="6500" step="1" value="0" inputmode="numeric"><span class="unit">mV</span></div>
+    <div class="row"><label for="ppr">Taratura · TUNING_MV</label><span class="hint">0 oppure 8000 – 13000</span></div>
+    <div class="inwrap"><input id="ppr" type="number" min="0" max="13000" step="1" value="0" inputmode="numeric"><span class="unit">mV</span></div>
     <div class="raw" id="ppr-raw"></div>
   </div>
 
@@ -256,7 +256,7 @@
     return v;
   }
 
-  function mvVal(){ var v = parseFloat(els.ppr.value); if(isNaN(v)) return NaN; v = Math.round(v); return (v===0 || (v>=4000 && v<=6500)) ? v : NaN; }
+  function mvVal(){ var v = parseFloat(els.ppr.value); if(isNaN(v)) return NaN; v = Math.round(v); return (v===0 || (v>=8000 && v<=13000)) ? v : NaN; }
   function degToRaw(input){ var v = parseFloat(input.value); if(isNaN(v)) return NaN; if(v<0||v>360) return NaN; return Math.round(v*100); }
   function hx(b){ return b.toString(16).toUpperCase().padStart(2,'0'); }
   function cmdName(c){ return c===ZCMD_SET ? 'SET ZERO' : c===ZCMD_RESET ? 'RESET ZERO' : c===ZCMD_NONE ? 'nessuno' : '0x'+hx(c); }
@@ -284,7 +284,7 @@
 
   function render(){
     var p = buildPayload(ZCMD_NONE, 0);
-    document.getElementById('ppr-raw').innerHTML = isNaN(p.mv) ? 'valore scartato dal firmware: usa 0 o 4000–6500' : (p.mv===0 ? 'correzione disattivata' : 'fattore '+(5000/p.mv).toFixed(4))+' · 0x'+hx(p.buf[0])+hx(p.buf[1]);
+    document.getElementById('ppr-raw').innerHTML = isNaN(p.mv) ? 'valore scartato dal firmware: usa 0 o 8000–13000' : (p.mv===0 ? 'correzione disattivata' : 'fattore '+(10000/p.mv).toFixed(4))+' · 0x'+hx(p.buf[0])+hx(p.buf[1]);
     document.getElementById('la-raw').innerHTML  = isNaN(p.la)  ? '—' : 'raw <b>'+p.la+'</b> · '+(p.la/100).toFixed(2)+'° · 0x'+hx(p.buf[2])+hx(p.buf[3]);
     document.getElementById('lb-raw').innerHTML  = isNaN(p.lb)  ? '—' : (!p.limOk ? 'A deve essere minore di B (oppure A = B = 0)' : 'raw <b>'+p.lb+'</b> · '+(p.lb/100).toFixed(2)+'° · 0x'+hx(p.buf[4])+hx(p.buf[5]));
 
